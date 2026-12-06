@@ -2,9 +2,7 @@ name: Build StudyDesk OS APK
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -13,33 +11,26 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: 'gradle'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Grant execute permissions
+        run: chmod +x gradlew scripts/fetch-web-assets.sh
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-
-      - name: Bundle offline PDF.js & KaTeX assets
-        run: |
-          chmod +x scripts/fetch-web-assets.sh
-          ./scripts/fetch-web-assets.sh
+      - name: Fetch offline web assets
+        run: bash scripts/fetch-web-assets.sh
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload StudyDeskOS Debug APK
+      - name: Upload StudyDesk OS APK
         uses: actions/upload-artifact@v4
         with:
           name: StudyDeskOS-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 30
