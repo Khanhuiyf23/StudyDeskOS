@@ -30,7 +30,7 @@ jobs:
       - name: Build Debug APK
         run: |
           if [ ! -f "./gradlew" ]; then
-            gradle wrapper --gradle-version 8.7
+            gradle wrapper --gradle-version 8.9
           fi
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
