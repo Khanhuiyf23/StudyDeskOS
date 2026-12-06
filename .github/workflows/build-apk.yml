@@ -20,14 +20,20 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Grant execute permissions
-        run: chmod +x gradlew scripts/fetch-web-assets.sh
-
       - name: Fetch offline web assets
-        run: bash scripts/fetch-web-assets.sh
+        run: |
+          if [ -f "scripts/fetch-web-assets.sh" ]; then
+            chmod +x scripts/fetch-web-assets.sh
+            bash scripts/fetch-web-assets.sh
+          fi
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          if [ ! -f "./gradlew" ]; then
+            gradle wrapper --gradle-version 8.7
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload StudyDesk OS APK
         uses: actions/upload-artifact@v4
