@@ -92,7 +92,7 @@ class ChromiumWebViewManager(
 
             CookieManager.getInstance().apply {
                 setAcceptCookie(true)
-                setAcceptThirdPartyCookies(this@apply, true)
+                setAcceptThirdPartyCookies(this, true)
             }
 
             addJavascriptInterface(object {
