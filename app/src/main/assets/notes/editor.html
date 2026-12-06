@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StudyDesk Notes PC</title>
+<link rel="stylesheet" href="vendor/katex.min.css" />
+<style>
+  :root {
+    --bg: #161b22;
+    --surface: #1f242d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3b82f6;
+    --code-bg: #0d1117;
+  }
+  body.light-ui {
+    --bg: #ffffff;
+    --surface: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #656d76;
+    --code-bg: #f3f4f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+  }
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  #toolbar {
+    height: 34px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+  }
+  #toolbar::-webkit-scrollbar { display: none; }
+  .tb-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text);
+    border-radius: 5px;
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tb-btn:hover { background: rgba(127, 127, 127, 0.16); }
+  .tb-btn.active { background: var(--accent); color: #fff; }
+  .tb-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+  #workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  #editor {
+    flex: 1;
+    height: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    background: var(--bg);
+    color: var(--text);
+    padding: 14px;
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    border-right: 1px solid var(--border);
+  }
+  #preview {
+    flex: 1;
+    height: 100%;
+    overflow-y: auto;
+    padding: 16px 20px;
+    line-height: 1.65;
+  }
+  #preview h1, #preview h2, #preview h3 { margin: 12px 0 8px; font-weight: 700; }
+  #preview h1 { font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  #preview h2 { font-size: 16px; }
+  #preview p { margin-bottom: 10px; }
+  #preview ul, #preview ol { margin: 0 0 10px 20px; }
+  #preview code {
+    background: var(--code-bg);
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 12px;
+  }
+  #preview pre {
+    background: var(--code-bg);
+    padding: 10px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin-bottom: 10px;
+  }
+  #preview pre code { padding: 0; background: transparent; }
+  #preview blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 10px;
+    color: var(--muted);
+    margin: 8px 0;
+  }
+  #preview table { border-collapse: collapse; width: 100%; margin-bottom: 12px; }
+  #preview th, #preview td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+  .math-block { margin: 10px 0; text-align: center; overflow-x: auto; }
+  .mode-edit #preview { display: none; }
+  .mode-edit #editor { border-right: none; }
+  .mode-preview #editor { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <button class="tb-btn" data-mode="edit">Soạn</button>
+    <button class="tb-btn active" data-mode="split">Chia đôi</button>
+    <button class="tb-btn" data-mode="preview">Xem trước</button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" onclick="insertText('# ')">H1</button>
+    <button class="tb-btn" onclick="insertText('## ')">H2</button>
+    <button class="tb-btn" onclick="wrapText('**', '**')"><b>B</b></button>
+    <button class="tb-btn" onclick="wrapText('*', '*')"><i>I</i></button>
+    <button class="tb-btn" onclick="insertText('- [ ] ')">☑ Việc</button>
+    <button class="tb-btn" onclick="insertText('\n| Cột 1 | Cột 2 |\n|---|---|\n| A | B |\n')">Bảng</button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" onclick="wrapText('$', '$')">$x$</button>
+    <button class="tb-btn" onclick="wrapText('\n$$\n', '\n$$\n')">$$Công thức$$</button>
+    <button class="tb-btn" onclick="insertText('\\frac{a}{b}')">a/b</button>
+    <button class="tb-btn" onclick="insertText('\\int_{a}^{b} f(x)\\,dx')">∫</button>
+    <button class="tb-btn" onclick="insertText('\\sum_{i=1}^{n} ')">∑</button>
+    <button class="tb-btn" onclick="insertText('\\vec{F} = m\\vec{a}')">Vector</button>
+    <button class="tb-btn" onclick="insertText('\\sqrt{}')">√</button>
+  </div>
+  <div id="workspace" class="mode-split">
+    <textarea id="editor" spellcheck="false" placeholder="Gõ ghi chú Markdown & công thức Toán/Lý LaTeX (ví dụ: $E = mc^2$)..." ></textarea>
+    <div id="preview"></div>
+  </div>
+</div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/katex.min.js"></script>
+<script>
+  const editor = document.getElementById('editor');
+  const preview = document.getElementById('preview');
+  const workspace = document.getElementById('workspace');
+  let saveTimer = null;
+  let suppressBridge = false;
+
+  function renderMathAndMarkdown(src) {
+    const mathBlocks = [];
+    // Protect block math $$...$$
+    let processed = src.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+      const idx = mathBlocks.length;
+      mathBlocks.push({ tex: tex.trim(), display: true });
+      return `@@MATH_BLOCK_${idx}@@`;
+    });
+    // Protect inline math $...$
+    processed = processed.replace(/\$([^\n$]+?)\$/g, (_, tex) => {
+      const idx = mathBlocks.length;
+      mathBlocks.push({ tex: tex.trim(), display: false });
+      return `@@MATH_INLINE_${idx}@@`;
+    });
+
+    let html = window.marked ? marked.parse(processed) : processed.replace(/\n/g, '<br/>');
+
+    html = html.replace(/@@MATH_(BLOCK|INLINE)_(\d+)@@/g, (_, type, idxStr) => {
+      const item = mathBlocks[parseInt(idxStr, 10)];
+      if (!item) return '';
+      if (window.katex) {
+        try {
+          const rendered = katex.renderToString(item.tex, {
+            displayMode: item.display,
+            throwOnError: false
+          });
+          return item.display ? `<div class="math-block">${rendered}</div>` : rendered;
+        } catch (e) {
+          return `<code>${item.tex}</code>`;
+        }
+      }
+      return `<code>${item.tex}</code>`;
+    });
+
+    preview.innerHTML = html;
+  }
+
+  editor.addEventListener('input', () => {
+    renderMathAndMarkdown(editor.value);
+    if (suppressBridge) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (window.StudyNotesBridge) {
+        StudyNotesBridge.onContentChanged(editor.value);
+      }
+    }, 450);
+  });
+
+  window.setDocument = function(markdown) {
+    suppressBridge = true;
+    editor.value = markdown || '';
+    renderMathAndMarkdown(editor.value);
+    suppressBridge = false;
+  };
+
+  window.setAppTheme = function(isDark) {
+    document.body.classList.toggle('light-ui', !isDark);
+  };
+
+  function insertText(str) {
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    editor.value = editor.value.substring(0, start) + str + editor.value.substring(end);
+    editor.selectionStart = editor.selectionEnd = start + str.length;
+    editor.focus();
+    editor.dispatchEvent(new Event('input'));
+  }
+
+  function wrapText(prefix, suffix) {
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const sel = editor.value.substring(start, end) || 'x';
+    editor.value = editor.value.substring(0, start) + prefix + sel + suffix + editor.value.substring(end);
+    editor.selectionStart = start + prefix.length;
+    editor.selectionEnd = start + prefix.length + sel.length;
+    editor.focus();
+    editor.dispatchEvent(new Event('input'));
+  }
+
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      workspace.className = 'mode-' + btn.dataset.mode;
+    };
+  });
+
+  renderMathAndMarkdown('');
+</script>
+</body>
+</html>

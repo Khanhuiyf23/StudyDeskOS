@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes" />
+<title>StudyDesk PDF Viewer PC</title>
+<style>
+  :root {
+    --bg: #1e222a;
+    --toolbar: #262b36;
+    --sidebar: #212630;
+    --border: #363d4d;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --btn-hover: #333b4a;
+    --page-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
+  body.light-ui {
+    --bg: #e5e7eb;
+    --toolbar: #f3f4f6;
+    --sidebar: #f9fafb;
+    --border: #d1d5db;
+    --text: #111827;
+    --muted: #6b7280;
+    --btn-hover: #e5e7eb;
+    --page-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 12px;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%; height: 100%;
+  }
+  #toolbar {
+    height: 36px;
+    background: var(--toolbar);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #toolbar::-webkit-scrollbar { display: none; }
+  .tb-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text);
+    border-radius: 5px;
+    height: 26px;
+    padding: 0 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tb-btn:hover { background: var(--btn-hover); }
+  .tb-btn.active { background: var(--accent); color: #fff; }
+  .tb-btn.snip-btn {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: rgba(59, 130, 246, 0.5);
+    color: #93c5fd;
+    font-weight: 600;
+  }
+  body.light-ui .tb-btn.snip-btn { color: #1d4ed8; }
+  .tb-sep {
+    width: 1px; height: 18px;
+    background: var(--border);
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+  .tb-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 4px;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 11.5px;
+    text-align: center;
+  }
+  #pageInput { width: 42px; }
+  #searchInput { width: 115px; text-align: left; }
+  #zoomLabel { min-width: 42px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+  #sidebar {
+    width: 195px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  #sidebar.hidden { display: none; }
+  .sb-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    height: 30px;
+  }
+  .sb-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .sb-tab.active {
+    color: var(--accent);
+    border-bottom: 2px solid var(--accent);
+  }
+  .sb-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  .thumb-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .thumb-item.active {
+    border-color: var(--accent);
+    background: rgba(59, 130, 246, 0.14);
+  }
+  .thumb-item canvas {
+    max-width: 100%;
+    background: #fff;
+    border-radius: 3px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .thumb-num { margin-top: 4px; font-size: 11px; color: var(--muted); }
+  .outline-item {
+    padding: 5px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--text);
+    line-height: 1.35;
+    margin-bottom: 2px;
+  }
+  .outline-item:hover { background: var(--btn-hover); }
+  #viewerContainer {
+    flex: 1;
+    overflow: auto;
+    padding: 16px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #pagesHost {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+  #pagesHost.spread {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: center;
+    gap: 12px;
+  }
+  .page-wrap {
+    position: relative;
+    background: #ffffff;
+    box-shadow: var(--page-shadow);
+    border-radius: 2px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .page-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* Reading filter modes */
+  #pagesHost.mode-dark .page-wrap canvas {
+    filter: invert(0.9) hue-rotate(180deg) contrast(0.95);
+  }
+  #pagesHost.mode-sepia .page-wrap canvas {
+    filter: sepia(0.32) brightness(0.96) contrast(0.98);
+  }
+  /* Selectable PDF Text Layer */
+  .textLayer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    line-height: 1;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .textLayer span {
+    color: transparent;
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+  }
+  .textLayer span.search-hit {
+    background: rgba(250, 204, 21, 0.45);
+    border-radius: 2px;
+  }
+  .textLayer span.search-hit.current {
+    background: rgba(249, 115, 22, 0.7);
+  }
+  ::selection { background: rgba(59, 130, 246, 0.35); }
+  #emptyState {
+    margin: auto;
+    text-align: center;
+    color: var(--muted);
+    max-width: 340px;
+    padding: 24px;
+  }
+  #emptyState h3 { color: var(--text); margin-bottom: 8px; font-size: 15px; }
+  #loadingBar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    display: none;
+  }
+  /* Floating Ask Gemini Bar on Text Selection */
+  #geminiPop {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    border: 1px solid #3b82f6;
+    border-radius: 999px;
+    padding: 5px 8px;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    z-index: 999;
+  }
+  #geminiPop.show { display: flex; }
+  .gp-label {
+    color: #93c5fd;
+    font-weight: 700;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .gp-btn {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .gp-btn:hover { background: #3b82f6; border-color: #3b82f6; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <button class="tb-btn" id="btnSidebar" title="Mục lục & Trang thu nhỏ">☰ Mục lục</button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btnPrev" title="Trang trước">◀</button>
+    <input class="tb-input" id="pageInput" type="number" min="1" value="1" />
+    <span id="pageTotal" style="color:var(--muted);padding:0 3px;">/ 0</span>
+    <button class="tb-btn" id="btnNext" title="Trang sau">▶</button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btnZoomOut" title="Thu nhỏ">−</button>
+    <span id="zoomLabel">100%</span>
+    <button class="tb-btn" id="btnZoomIn" title="Phóng to">+</button>
+    <button class="tb-btn" id="btnFitWidth" title="Vừa chiều rộng">Vừa rộng</button>
+    <button class="tb-btn" id="btnSpread" title="Xem 2 trang song song bản PC">2 trang</button>
+    <button class="tb-btn" id="btnRotate" title="Xoay 90°">↻</button>
+    <div class="tb-sep"></div>
+    <input class="tb-input" id="searchInput" type="text" placeholder="Tìm chữ..." />
+    <button class="tb-btn" id="btnSearchNext" title="Kết quả tiếp">↓</button>
+    <span id="searchCount" style="color:var(--muted);font-size:11px;min-width:28px;"></span>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btnReadMode" title="Chế độ đọc Sáng / Sepia / Đêm">☀ Sáng</button>
+    <button class="tb-btn snip-btn" id="btnSnip" title="Chụp vùng công thức/hình vẽ gửi sang Gemini PC">✂ Chụp hỏi Gemini</button>
+  </div>
+
+  <div id="main">
+    <div id="loadingBar"></div>
+    <div id="sidebar" class="hidden">
+      <div class="sb-tabs">
+        <button class="sb-tab active" data-tab="thumbs">Trang</button>
+        <button class="sb-tab" data-tab="outline">Mục lục</button>
+      </div>
+      <div class="sb-body" id="thumbsPane"></div>
+      <div class="sb-body" id="outlinePane" style="display:none;"></div>
+    </div>
+
+    <div id="viewerContainer">
+      <div id="emptyState">
+        <h3>Chưa mở tài liệu PDF</h3>
+        <p>Chọn nút <b>Mở PDF</b> ở thanh trên hoặc mở bất kỳ file PDF nào từ <b>File Explorer PC</b>.</p>
+      </div>
+      <div id="pagesHost"></div>
+    </div>
+  </div>
+</div>
+
+<div id="geminiPop">
+  <span class="gp-label">✨ Hỏi Gemini:</span>
+  <button class="gp-btn" data-action="Giải thích chi tiết đoạn kiến thức sau">Giải thích</button>
+  <button class="gp-btn" data-action="Tóm tắt các ý chính của đoạn sau">Tóm tắt</button>
+  <button class="gp-btn" data-action="Hướng dẫn giải chi tiết bài tập sau">Giải bài</button>
+  <button class="gp-btn" data-action="Dịch chính xác sang tiếng Việt đoạn sau">Dịch</button>
+</div>
+
+<script src="vendor/pdf.min.js" onerror="loadFallbackPdfJs()"></script>
+<script>
+  function loadFallbackPdfJs() {
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    s.onload = initWorker;
+    document.head.appendChild(s);
+  }
+
+  function initWorker() {
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+    }
+  }
+  initWorker();
+
+  let pdfDoc = null;
+  let currentTabId = '';
+  let currentPage = 1;
+  let currentScale = 1.15;
+  let currentRotation = 0;
+  let spreadMode = false;
+  let readModeIndex = 0; // 0 = normal, 1 = sepia, 2 = dark
+  let renderGeneration = 0;
+  let renderedPages = new Set();
+  let pageWraps = [];
+  let searchHits = [];
+  let currentHitIndex = -1;
+  let observer = null;
+
+  const pagesHost = document.getElementById('pagesHost');
+  const viewerContainer = document.getElementById('viewerContainer');
+  const emptyState = document.getElementById('emptyState');
+  const loadingBar = document.getElementById('loadingBar');
+  const pageInput = document.getElementById('pageInput');
+  const pageTotal = document.getElementById('pageTotal');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const sidebar = document.getElementById('sidebar');
+  const thumbsPane = document.getElementById('thumbsPane');
+  const outlinePane = document.getElementById('outlinePane');
+  const geminiPop = document.getElementById('geminiPop');
+
+  window.setAppTheme = function(isDark) {
+    document.body.classList.toggle('light-ui', !isDark);
+  };
+
+  window.loadPdf = async function(pdfUrl, startPage, tabId) {
+    if (!window.pdfjsLib) {
+      emptyState.innerHTML = '<h3>Đang tải bộ đọc PDF.js...</h3><p>Hãy chạy scripts/fetch-web-assets.sh hoặc build qua GitHub Actions để dùng hoàn toàn offline.</p>';
+      emptyState.style.display = 'block';
+      return;
+    }
+    currentTabId = tabId || '';
+    loadingBar.style.display = 'block';
+    emptyState.style.display = 'none';
+    pagesHost.innerHTML = '';
+    thumbsPane.innerHTML = '';
+    outlinePane.innerHTML = '';
+    renderedPages.clear();
+    pageWraps = [];
+    renderGeneration++;
+
+    try {
+      const loadingTask = pdfjsLib.getDocument({ url: pdfUrl, disableAutoFetch: false });
+      pdfDoc = await loadingTask.promise;
+      pageTotal.textContent = '/ ' + pdfDoc.numPages;
+      pageInput.max = pdfDoc.numPages;
+      currentPage = Math.min(Math.max(1, startPage || 1), pdfDoc.numPages);
+      pageInput.value = currentPage;
+
+      await fitToWidth(false);
+      await buildPagePlaceholders();
+      buildThumbnails();
+      buildOutline();
+      scrollToPage(currentPage);
+    } catch (err) {
+      emptyState.innerHTML = '<h3>Không thể mở file PDF</h3><p>' + (err.message || err) + '</p>';
+      emptyState.style.display = 'block';
+    } finally {
+      loadingBar.style.display = 'none';
+    }
+  };
+
+  async function fitToWidth(rerender) {
+    if (!pdfDoc) return;
+    const page = await pdfDoc.getPage(1);
+    const vp = page.getViewport({ scale: 1, rotation: currentRotation });
+    const avail = Math.max(320, viewerContainer.clientWidth - (spreadMode ? 52 : 36));
+    const targetWidth = spreadMode ? (avail / 2) : avail;
+    currentScale = Math.max(0.4, Math.min(3.0, targetWidth / vp.width));
+    zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+    if (rerender) await buildPagePlaceholders();
+  }
+
+  async function buildPagePlaceholders() {
+    if (!pdfDoc) return;
+    const gen = ++renderGeneration;
+    pagesHost.innerHTML = '';
+    renderedPages.clear();
+    pageWraps = [];
+    pagesHost.classList.toggle('spread', spreadMode);
+
+    if (observer) observer.disconnect();
+    observer = new IntersectionObserver((entries) => {
+      let bestPage = currentPage;
+      let bestRatio = 0;
+      entries.forEach(entry => {
+        const pNum = parseInt(entry.target.dataset.page, 10);
+        if (entry.isIntersecting) {
+          renderPage(pNum, gen);
+          if (entry.intersectionRatio > bestRatio) {
+            bestRatio = entry.intersectionRatio;
+            bestPage = pNum;
+          }
+        }
+      });
+      if (bestRatio > 0 && bestPage !== currentPage) {
+        currentPage = bestPage;
+        pageInput.value = currentPage;
+        updateActiveThumb();
+        if (window.StudyPdfBridge) {
+          StudyPdfBridge.onPageChanged(currentTabId, currentPage);
+        }
+      }
+    }, { root: viewerContainer, rootMargin: '250px 0px', threshold: [0.1, 0.5] });
+
+    const firstPage = await pdfDoc.getPage(1);
+    const defaultVp = firstPage.getViewport({ scale: currentScale, rotation: currentRotation });
+
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const wrap = document.createElement('div');
+      wrap.className = 'page-wrap';
+      wrap.dataset.page = String(i);
+      wrap.style.width = Math.round(defaultVp.width) + 'px';
+      wrap.style.height = Math.round(defaultVp.height) + 'px';
+      pagesHost.appendChild(wrap);
+      pageWraps.push(wrap);
+      observer.observe(wrap);
+    }
+  }
+
+  async function renderPage(pageNum, gen) {
+    if (!pdfDoc || gen !== renderGeneration || renderedPages.has(pageNum)) return;
+    renderedPages.add(pageNum);
+    const wrap = pageWraps[pageNum - 1];
+    if (!wrap) return;
+
+    try {
+      const page = await pdfDoc.getPage(pageNum);
+      if (gen !== renderGeneration) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.2);
+      const vp = page.getViewport({ scale: currentScale, rotation: currentRotation });
+      wrap.style.width = Math.round(vp.width) + 'px';
+      wrap.style.height = Math.round(vp.height) + 'px';
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width * dpr);
+      canvas.height = Math.round(vp.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      wrap.innerHTML = '';
+      wrap.appendChild(canvas);
+
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      if (gen !== renderGeneration) return;
+
+      // Render selectable text layer
+      const textLayerDiv = document.createElement('div');
+      textLayerDiv.className = 'textLayer';
+      wrap.appendChild(textLayerDiv);
+
+      const textContent = await page.getTextContent();
+      if (gen !== renderGeneration) return;
+
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      textContent.items.forEach(item => {
+        if (!item.str) return;
+        const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
+        const fontHeight = Math.hypot(tx[2], tx[3]);
+        const span = document.createElement('span');
+        span.textContent = item.str;
+        span.style.left = tx[4] + 'px';
+        span.style.top = (tx[5] - fontHeight) + 'px';
+        span.style.fontSize = Math.max(4, fontHeight) + 'px';
+        if (item.width > 0) {
+          span.style.width = (item.width * currentScale) + 'px';
+        }
+        if (query && item.str.toLowerCase().includes(query)) {
+          span.classList.add('search-hit');
+        }
+        textLayerDiv.appendChild(span);
+      });
+    } catch (e) {
+      renderedPages.delete(pageNum);
+    }
+  }
+
+  async function buildThumbnails() {
+    if (!pdfDoc) return;
+    thumbsPane.innerHTML = '';
+    const maxThumbs = Math.min(pdfDoc.numPages, 80);
+    for (let i = 1; i <= maxThumbs; i++) {
+      const item = document.createElement('div');
+      item.className = 'thumb-item' + (i === currentPage ? ' active' : '');
+      item.dataset.page = String(i);
+      item.onclick = () => scrollToPage(i);
+      const c = document.createElement('canvas');
+      c.width = 120; c.height = 160;
+      const lbl = document.createElement('div');
+      lbl.className = 'thumb-num';
+      lbl.textContent = 'Trang ' + i;
+      item.appendChild(c);
+      item.appendChild(lbl);
+      thumbsPane.appendChild(item);
+
+      pdfDoc.getPage(i).then(p => {
+        const vp = p.getViewport({ scale: 0.22 });
+        c.width = Math.round(vp.width);
+        c.height = Math.round(vp.height);
+        p.render({ canvasContext: c.getContext('2d'), viewport: vp });
+      }).catch(() => {});
+    }
+  }
+
+  async function buildOutline() {
+    if (!pdfDoc) return;
+    outlinePane.innerHTML = '';
+    const outline = await pdfDoc.getOutline();
+    if (!outline || outline.length === 0) {
+      outlinePane.innerHTML = '<div style="color:var(--muted);padding:8px;">Tài liệu này không có mục lục sẵn.</div>';
+      return;
+    }
+    const renderItems = (items, depth) => {
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'outline-item';
+        div.style.paddingLeft = (6 + depth * 12) + 'px';
+        div.textContent = item.title;
+        div.onclick = async () => {
+          try {
+            let dest = item.dest;
+            if (typeof dest === 'string') dest = await pdfDoc.getDestination(dest);
+            if (Array.isArray(dest)) {
+              const ref = dest[0];
+              const idx = await pdfDoc.getPageIndex(ref);
+              scrollToPage(idx + 1);
+            }
+          } catch (_) {}
+        };
+        outlinePane.appendChild(div);
+        if (item.items && item.items.length) renderItems(item.items, depth + 1);
+      });
+    };
+    renderItems(outline, 0);
+  }
+
+  function updateActiveThumb() {
+    thumbsPane.querySelectorAll('.thumb-item').forEach(el => {
+      el.classList.toggle('active', parseInt(el.dataset.page, 10) === currentPage);
+    });
+  }
+
+  function scrollToPage(pageNum) {
+    if (!pdfDoc) return;
+    const p = Math.min(Math.max(1, pageNum), pdfDoc.numPages);
+    currentPage = p;
+    pageInput.value = p;
+    updateActiveThumb();
+    const wrap = pageWraps[p - 1];
+    if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (window.StudyPdfBridge) {
+      StudyPdfBridge.onPageChanged(currentTabId, currentPage);
+    }
+  }
+
+  // Toolbar bindings
+  document.getElementById('btnSidebar').onclick = () => {
+    sidebar.classList.toggle('hidden');
+    document.getElementById('btnSidebar').classList.toggle('active', !sidebar.classList.contains('hidden'));
+  };
+  document.querySelectorAll('.sb-tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.sb-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const isThumbs = tab.dataset.tab === 'thumbs';
+      thumbsPane.style.display = isThumbs ? 'block' : 'none';
+      outlinePane.style.display = isThumbs ? 'none' : 'block';
+    };
+  });
+  document.getElementById('btnPrev').onclick = () => scrollToPage(currentPage - (spreadMode ? 2 : 1));
+  document.getElementById('btnNext').onclick = () => scrollToPage(currentPage + (spreadMode ? 2 : 1));
+  pageInput.onchange = () => scrollToPage(parseInt(pageInput.value, 10) || 1);
+
+  document.getElementById('btnZoomIn').onclick = () => {
+    currentScale = Math.min(3.0, currentScale + 0.15);
+    zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+    buildPagePlaceholders().then(() => scrollToPage(currentPage));
+  };
+  document.getElementById('btnZoomOut').onclick = () => {
+    currentScale = Math.max(0.4, currentScale - 0.15);
+    zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+    buildPagePlaceholders().then(() => scrollToPage(currentPage));
+  };
+  document.getElementById('btnFitWidth').onclick = () => fitToWidth(true).then(() => scrollToPage(currentPage));
+  document.getElementById('btnSpread').onclick = (e) => {
+    spreadMode = !spreadMode;
+    e.currentTarget.classList.toggle('active', spreadMode);
+    fitToWidth(true).then(() => scrollToPage(currentPage));
+  };
+  document.getElementById('btnRotate').onclick = () => {
+    currentRotation = (currentRotation + 90) % 360;
+    buildPagePlaceholders().then(() => scrollToPage(currentPage));
+  };
+
+  document.getElementById('btnReadMode').onclick = (e) => {
+    readModeIndex = (readModeIndex + 1) % 3;
+    pagesHost.classList.remove('mode-sepia', 'mode-dark');
+    if (readModeIndex === 0) {
+      e.currentTarget.textContent = '☀ Sáng';
+    } else if (readModeIndex === 1) {
+      pagesHost.classList.add('mode-sepia');
+      e.currentTarget.textContent = '📜 Sepia';
+    } else {
+      pagesHost.classList.add('mode-dark');
+      e.currentTarget.textContent = '🌙 Đêm';
+    }
+  };
+
+  document.getElementById('btnSnip').onclick = () => {
+    if (window.StudyPdfBridge) StudyPdfBridge.startSnipMode();
+  };
+
+  // Search across rendered + document pages
+  let searchTimer = null;
+  document.getElementById('searchInput').oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 280);
+  };
+  async function runSearch() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    searchHits = [];
+    currentHitIndex = -1;
+    document.querySelectorAll('.textLayer span.search-hit').forEach(s => s.classList.remove('search-hit', 'current'));
+    if (!q || !pdfDoc) {
+      document.getElementById('searchCount').textContent = '';
+      return;
+    }
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const p = await pdfDoc.getPage(i);
+      const tc = await p.getTextContent();
+      const full = tc.items.map(it => it.str).join(' ').toLowerCase();
+      if (full.includes(q)) searchHits.push(i);
+    }
+    document.querySelectorAll('.textLayer span').forEach(s => {
+      if (s.textContent.toLowerCase().includes(q)) s.classList.add('search-hit');
+    });
+    document.getElementById('searchCount').textContent = searchHits.length ? ('1/' + searchHits.length) : '0';
+    if (searchHits.length > 0) {
+      currentHitIndex = 0;
+      scrollToPage(searchHits[0]);
+    }
+  }
+  document.getElementById('btnSearchNext').onclick = () => {
+    if (!searchHits.length) return;
+    currentHitIndex = (currentHitIndex + 1) % searchHits.length;
+    document.getElementById('searchCount').textContent = (currentHitIndex + 1) + '/' + searchHits.length;
+    scrollToPage(searchHits[currentHitIndex]);
+  };
+
+  // Text selection -> floating Ask Gemini bar
+  let selectedTextCache = '';
+  document.addEventListener('selectionchange', () => {
+    const sel = window.getSelection();
+    const text = sel ? sel.toString().trim() : '';
+    if (text.length >= 2) {
+      selectedTextCache = text;
+      geminiPop.classList.add('show');
+    } else {
+      geminiPop.classList.remove('show');
+    }
+  });
+
+  document.querySelectorAll('#geminiPop .gp-btn').forEach(btn => {
+    btn.onmousedown = (e) => e.preventDefault();
+    btn.onclick = () => {
+      if (selectedTextCache && window.StudyPdfBridge) {
+        StudyPdfBridge.sendTextToGemini(btn.dataset.action, selectedTextCache);
+      }
+      geminiPop.classList.remove('show');
+      if (window.getSelection) window.getSelection().removeAllRanges();
+    };
+  });
+</script>
+</body>
+</html>
